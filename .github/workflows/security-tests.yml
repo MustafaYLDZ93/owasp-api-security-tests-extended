@@ -109,3 +109,35 @@ jobs:
           echo "  FAILED testler = güvenlik açığı tespit edildi"
           echo "  PASSED testler = (pozitif kontroller hariç) beklenmeyen durum"
           echo "========================================"
+
+  test-contract:
+    name: "📐 Contract (schema) testleri — güvenlik ailesinden bağımsız"
+    runs-on: ubuntu-latest
+    # Güvenlik suite'inin secure/vulnerable seçimiyle alakasız — her zaman
+    # secure API'ye karşı çalışır, workflow_dispatch girdisinden etkilenmez.
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run contract tests
+        run: npx playwright test --config=playwright.config.contract.ts
+        env:
+          CI: true
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-contract
+          path: playwright-report-contract/
+          retention-days: 30

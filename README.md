@@ -185,6 +185,9 @@ npx playwright test injection.security.spec.ts
 
 # HTML rapor
 npx playwright show-report
+
+# Contract (şema-stabilite) testleri — güvenlik ailesinden bağımsız, yalnızca secure API'ye karşı
+npx playwright test --config=playwright.config.contract.ts
 ```
 
 > `globalSetup` sayesinde testler çalıştırıldığında ilgili API sunucusu
@@ -198,8 +201,9 @@ npx playwright show-report
 
 | Mod | Toplam | PASS | FAIL |
 |---|---|---|---|
-| Güvenli API | 79 | 79 | 0 |
-| Açıklı API | 79 | 3 (pozitif kontrol) | 76 |
+| Güvenli API | 80 | 80 | 0 |
+| Açıklı API | 80 | 3 (pozitif kontrol) | 77 |
+| Contract (şema) | 5 | 5 | 0 |
 
 > **Not — yarış durumu testleri:** `promo-item-001` stok tükenmesi ve
 > `WELCOME10` kupon çifte harcama testleri gerçek eşzamanlılık kullanır;
@@ -214,9 +218,43 @@ Repo → **Actions** → **OWASP API Security Tests (Extended)** → **Run workf
 
 | Seçenek | Beklenen Sonuç |
 |---|---|
-| `secure` | 79/79 PASS |
-| `vulnerable` | 76 FAIL + 3 PASS (pozitif kontroller) |
+| `secure` | 80/80 PASS |
+| `vulnerable` | 77 FAIL + 3 PASS (pozitif kontroller) |
 | `both` | Her ikisi sırayla |
+
+> `test-contract` job'u her zaman, seçilen hedeften bağımsız olarak çalışır.
+
+---
+
+## Contract Testleri (`tests/contract/`)
+
+`*.security.spec.ts` ailelerinden **kasıtlı olarak ayrı**: bu testler "bu
+endpoint kötüye kullanılabilir mi?" değil, **"bu endpoint'in response şekli
+(alan adı/tip/nullable) bir consumer'ın (frontend, mobil, başka bir servis)
+beklediği şekilde mi?"** sorusuna bakar — farklı bir test disiplini
+(fonksiyonel/QA), farklı bir amaç. Bu yüzden:
+
+- Ayrı bir config'te (`playwright.config.contract.ts`), ayrı bir klasörde
+  (`tests/contract/`) yaşar; `npx playwright test` çalıştırıldığında
+  (güvenlik suite'i) hiç toplanmaz, pass/fail sayılarına karışmaz.
+- Yalnızca **secure** API'ye (port 3000) karşı çalışır — açıklı sunucuya
+  karşı çalıştırılmaz, çünkü şema stabilitesinin referans noktası production
+  davranışıdır.
+- [Zod](https://zod.dev) şemaları (`tests/contract/schemas.ts`) ile kritik
+  endpoint'lerin (`POST /api/auth/login`, `GET /api/users/me`,
+  `GET /api/products`, `POST /api/orders`, `GET /api/orders`) response
+  gövdesini doğrular.
+- `OrderListItemSchema` bilerek gerçek, önceden var olan bir tutarsızlığı
+  belgeliyor: `POST /api/orders` camelCase (`userId`/`productId`) döner,
+  `GET /api/orders` ise ham DB satırlarını snake_case (`user_id`/`product_id`)
+  olarak döner — aynı kaynak için iki farklı şekil. Bu bir güvenlik açığı
+  değil, bir API tasarım tutarsızlığı; contract testinin tam olarak
+  yakalaması gereken türden bir şey olduğu için düzeltilmeden, olduğu gibi
+  bırakıldı.
+- **Not:** bu, gerçek bir Consumer-Driven Contract (CDC) kurulumu değil
+  (örn. [Pact](https://pact.io)) — ayrı bir consumer kod tabanı ve bir Pact
+  Broker gerektirir. Burada kullanılan, daha hafif bir **schema-based**
+  yaklaşım: statik olarak tanımlanmış bir şemaya karşı response doğrulama.
 
 ---
 
